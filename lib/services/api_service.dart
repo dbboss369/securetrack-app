@@ -3,7 +3,6 @@ import 'package:http/http.dart' as http;
 import '../models/shipment_model.dart';
 
 class ApiService {
-  // ✅ Your Render Backend URL
   static const String baseUrl = 'https://securetrack-backend-5xlv.onrender.com';
 
   static String? _token;
@@ -31,7 +30,7 @@ class ApiService {
 
       final response = await http
           .post(
-            Uri.parse('$baseUrl/api/auth/login'), // ✅ FIXED: Added /api
+            Uri.parse('$baseUrl/api/auth/login'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
               'email': email,
@@ -66,7 +65,7 @@ class ApiService {
 
       final response = await http
           .post(
-            Uri.parse('$baseUrl/api/auth/signup'), // ✅ FIXED: Added /api
+            Uri.parse('$baseUrl/api/auth/signup'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
               'name': name,
@@ -100,7 +99,7 @@ class ApiService {
 
       final response = await http
           .get(
-            Uri.parse('$baseUrl/api/shipments'), // ✅ FIXED: Added /api
+            Uri.parse('$baseUrl/api/shipments'),
             headers: _getHeaders(),
           )
           .timeout(const Duration(seconds: 30));
@@ -123,7 +122,7 @@ class ApiService {
     try {
       final response = await http
           .get(
-            Uri.parse('$baseUrl/api/shipments/$id'), // ✅ FIXED: Added /api
+            Uri.parse('$baseUrl/api/shipments/$id'),
             headers: _getHeaders(),
           )
           .timeout(const Duration(seconds: 30));
