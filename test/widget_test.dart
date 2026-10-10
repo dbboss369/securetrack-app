@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:securetrack_app/main.dart';
+import 'package:securetrack_app/pages/home_page.dart';
 import 'package:securetrack_app/pages/login_page.dart';
 import 'package:securetrack_app/providers/shipment_provider.dart';
+import 'package:securetrack_app/services/auth_service.dart';
+
+import 'test_helpers.dart';
 
 Widget _wrapLoginPage() {
   return ChangeNotifierProvider(
@@ -21,10 +24,17 @@ Future<void> _tapLogin(WidgetTester tester) async {
   await tester.pump();
 }
 
+// Starts the app and waits past the 2 second splash screen
+Future<void> _startApp(WidgetTester tester) async {
+  await tester.pumpWidget(const MyApp());
+  await tester.pump(const Duration(seconds: 2));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() {
     // No saved session
-    SharedPreferences.setMockInitialValues({});
+    mockStorage();
   });
 
   testWidgets('shows splash, then login page when not logged in',
@@ -64,5 +74,55 @@ void main() {
 
     expect(find.text('Please enter a valid email'), findsOneWidget);
     expect(find.text('Password must be at least 6 characters'), findsOneWidget);
+  });
+
+  group('logged in', () {
+    setUp(() {
+      mockStorage(user: adminUser, token: 'jwt-123');
+      mockToast();
+    });
+
+    testWidgets('expired token sends the user back to login',
+        (WidgetTester tester) async {
+      mockApi(401, {'error': 'Token expired'});
+
+      await _startApp(tester);
+
+      expect(find.byType(HomePage), findsNothing);
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(await AuthService.getToken(), isNull);
+    });
+
+    testWidgets('home shows an error with retry when loading fails',
+        (WidgetTester tester) async {
+      mockApi(500, {'error': 'Server error'});
+
+      await _startApp(tester);
+
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(find.text('Failed to load shipments'), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, 'Retry'), findsOneWidget);
+      expect(find.text('No shipments yet'), findsNothing);
+    });
+
+    testWidgets('logout from the home menu clears the session',
+        (WidgetTester tester) async {
+      mockApi(200, [shipmentJson('1')]);
+      await _startApp(tester);
+      expect(find.text('SHP-1'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Logout'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(await AuthService.getToken(), isNull);
+      final provider = Provider.of<ShipmentProvider>(
+          tester.element(find.byType(LoginPage)),
+          listen: false);
+      expect(provider.shipments, isEmpty);
+      expect(provider.currentUser, isNull);
+    });
   });
 }

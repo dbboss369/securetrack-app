@@ -10,8 +10,12 @@ class ShipmentDetailPage extends StatelessWidget {
   const ShipmentDetailPage({Key? key, required this.shipmentId})
       : super(key: key);
 
+  // Vaccine cold-chain range in °C
+  static const _minSafeTemp = 2;
+  static const _maxSafeTemp = 8;
+
   Color _getStatusColor(String status) {
-    switch (status.toLowerCase()) {
+    switch (Shipment.normalizeStatus(status)) {
       case 'in transit':
         return Colors.blue;
       case 'delivered':
@@ -139,6 +143,20 @@ class ShipmentDetailPage extends StatelessWidget {
   }
 
   Widget _buildTemperatureCard(Shipment shipment) {
+    final temperature = shipment.temperature;
+    final Color tempColor;
+    final String rangeStatus;
+    if (temperature == null) {
+      tempColor = Colors.grey[600]!;
+      rangeStatus = 'No reading yet';
+    } else if (temperature >= _minSafeTemp && temperature <= _maxSafeTemp) {
+      tempColor = Colors.green[600]!;
+      rangeStatus = 'Within safe range';
+    } else {
+      tempColor = Colors.red[600]!;
+      rangeStatus = 'Out of safe range';
+    }
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -156,7 +174,7 @@ class ShipmentDetailPage extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.thermostat, color: Colors.green[600], size: 32),
+              Icon(Icons.thermostat, color: tempColor, size: 32),
               const SizedBox(width: 12),
               const Text(
                 'Current Temperature',
@@ -169,16 +187,27 @@ class ShipmentDetailPage extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Text(
-            '${shipment.temperature ?? 0}°C',
+            temperature == null
+                ? '--'
+                : '${temperature.toStringAsFixed(1)}°C',
             style: TextStyle(
               fontSize: 48,
               fontWeight: FontWeight.bold,
-              color: Colors.green[600],
+              color: tempColor,
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            'Target Range: 2-8°C',
+            rangeStatus,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: tempColor,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Target Range: $_minSafeTemp-$_maxSafeTemp°C',
             style: TextStyle(
               fontSize: 14,
               color: Colors.grey[600],

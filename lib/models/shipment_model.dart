@@ -29,6 +29,13 @@ class Shipment {
     this.telemetry = const [],
   });
 
+  // Status in a comparable form: "IN_TRANSIT" and "In Transit" -> "in transit"
+  static String normalizeStatus(String status) =>
+      status.trim().toLowerCase().replaceAll(RegExp(r'[\s_-]+'), ' ');
+
+  bool hasStatus(String other) =>
+      normalizeStatus(status) == normalizeStatus(other);
+
   factory Shipment.fromJson(Map<String, dynamic> json) {
     try {
       return Shipment(

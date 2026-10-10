@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../models/shipment_model.dart';
 import '../providers/shipment_provider.dart';
 import 'shipment_detail_page.dart';
 
@@ -11,13 +12,22 @@ class ShipmentsPage extends StatefulWidget {
 }
 
 class _ShipmentsPageState extends State<ShipmentsPage> {
+  final _searchController = TextEditingController();
   String _searchQuery = '';
   String _selectedFilter = 'All';
 
   @override
   void initState() {
     super.initState();
-    _loadShipments();
+    // Load after the first frame: fetching notifies listeners, which isn't
+    // allowed while the widget tree is still building
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadShipments());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadShipments() async {
@@ -77,6 +87,7 @@ class _ShipmentsPageState extends State<ShipmentsPage> {
               ],
             ),
             child: TextField(
+              controller: _searchController,
               onChanged: (value) {
                 setState(() {
                   _searchQuery = value;
@@ -90,6 +101,7 @@ class _ShipmentsPageState extends State<ShipmentsPage> {
                     ? IconButton(
                         icon: const Icon(Icons.clear, color: Colors.grey),
                         onPressed: () {
+                          _searchController.clear();
                           setState(() {
                             _searchQuery = '';
                           });
@@ -202,7 +214,7 @@ class _ShipmentsPageState extends State<ShipmentsPage> {
         // Apply status filter
         if (_selectedFilter != 'All') {
           filteredShipments = filteredShipments.where((shipment) {
-            return shipment.status == _selectedFilter;
+            return shipment.hasStatus(_selectedFilter);
           }).toList();
         }
 
@@ -236,7 +248,7 @@ class _ShipmentsPageState extends State<ShipmentsPage> {
     );
   }
 
-  Widget _buildShipmentCard(shipment) {
+  Widget _buildShipmentCard(Shipment shipment) {
     final statusColor = _getStatusColor(shipment.status);
     final statusIcon = _getStatusIcon(shipment.status);
 
@@ -428,7 +440,7 @@ class _ShipmentsPageState extends State<ShipmentsPage> {
   }
 
   Color _getStatusColor(String status) {
-    switch (status.toLowerCase()) {
+    switch (Shipment.normalizeStatus(status)) {
       case 'in transit':
         return Colors.blue;
       case 'delivered':
@@ -443,7 +455,7 @@ class _ShipmentsPageState extends State<ShipmentsPage> {
   }
 
   IconData _getStatusIcon(String status) {
-    switch (status.toLowerCase()) {
+    switch (Shipment.normalizeStatus(status)) {
       case 'in transit':
         return Icons.local_shipping;
       case 'delivered':

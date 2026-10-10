@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'providers/shipment_provider.dart';
 import 'services/auth_service.dart';
@@ -6,8 +7,24 @@ import 'services/api_service.dart';
 import 'pages/login_page.dart';
 import 'pages/home_page.dart';
 
+// Lets code outside the widget tree (e.g. an expired session) navigate
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
 void main() {
   runApp(const MyApp());
+}
+
+// Server rejected the saved token: the session is already cleared, so send
+// the user back to login from whatever page they are on
+void _onSessionExpired() {
+  Fluttertoast.showToast(
+    msg: 'Session expired. Please log in again.',
+    backgroundColor: Colors.red,
+  );
+  navigatorKey.currentState?.pushAndRemoveUntil(
+    MaterialPageRoute(builder: (context) => const LoginPage()),
+    (route) => false,
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -17,9 +34,12 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => ShipmentProvider()),
+        ChangeNotifierProvider(
+          create: (_) => ShipmentProvider(onSessionExpired: _onSessionExpired),
+        ),
       ],
       child: MaterialApp(
+        navigatorKey: navigatorKey,
         debugShowCheckedModeBanner: false,
         title: 'SecureTrack',
         theme: ThemeData(

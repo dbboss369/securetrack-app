@@ -5,6 +5,11 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 
 class ShipmentProvider with ChangeNotifier {
+  ShipmentProvider({this.onSessionExpired});
+
+  // Called after the server rejects the saved token and the session is cleared
+  final VoidCallback? onSessionExpired;
+
   List<Shipment> _allShipments = [];
   List<Shipment> _shipments = [];
   User? _currentUser;
@@ -18,12 +23,12 @@ class ShipmentProvider with ChangeNotifier {
 
   // Statistics for dashboard
   int get activeShipments =>
-      _shipments.where((s) => s.status == 'In Transit').length;
+      _shipments.where((s) => s.hasStatus('In Transit')).length;
 
   int get violationsDetected => 0;
 
   int get deliveredToday =>
-      _shipments.where((s) => s.status == 'Delivered').length;
+      _shipments.where((s) => s.hasStatus('Delivered')).length;
 
   // Initialize user from storage
   Future<void> initializeUser() async {
@@ -48,6 +53,9 @@ class ShipmentProvider with ChangeNotifier {
       _applyRoleBasedFilter();
       _isLoading = false;
       notifyListeners();
+    } on UnauthorizedException {
+      await logout();
+      onSessionExpired?.call();
     } catch (e) {
       _error = e.toString();
       _isLoading = false;
@@ -55,40 +63,48 @@ class ShipmentProvider with ChangeNotifier {
     }
   }
 
+  // Log out: clear the saved session, the API token and in-memory data
+  Future<void> logout() async {
+    await AuthService.logout();
+    ApiService.clearToken();
+    clearData();
+  }
+
   // Apply role-based filtering
   void _applyRoleBasedFilter() {
-    if (_currentUser == null) {
-      _shipments = _allShipments;
-      return;
-    }
+    _shipments = filterByRole(_allShipments, _currentUser);
+  }
 
-    final userRole = _currentUser!.role.toLowerCase();
-    final userOrg = _currentUser!.organization?.toLowerCase() ?? '';
+  // Returns the shipments a user may see. Fails closed: no user, an unknown
+  // role, or a missing organization means no shipments.
+  static List<Shipment> filterByRole(List<Shipment> shipments, User? user) {
+    if (user == null) return [];
+
+    final userRole = user.role.toLowerCase();
+    final userOrg = user.organization?.toLowerCase() ?? '';
 
     switch (userRole) {
       case 'hospital':
+        if (userOrg.isEmpty) return [];
         // Hospitals see shipments going TO them
-        _shipments = _allShipments.where((shipment) {
+        return shipments.where((shipment) {
           return shipment.destination.toLowerCase() == userOrg;
         }).toList();
-        break;
 
       case 'manufacturer':
+        if (userOrg.isEmpty) return [];
         // Manufacturers see shipments they manufactured
-        _shipments = _allShipments.where((shipment) {
+        return shipments.where((shipment) {
           return shipment.manufacturer.toLowerCase() == userOrg;
         }).toList();
-        break;
 
       case 'admin':
         // Admins see all shipments
-        _shipments = _allShipments;
-        break;
+        return shipments;
 
       default:
-        // Default: show all
-        _shipments = _allShipments;
-        break;
+        // Unknown role: show nothing
+        return [];
     }
   }
 
@@ -113,13 +129,14 @@ class ShipmentProvider with ChangeNotifier {
     return _shipments.where((shipment) {
       return shipment.shipmentId.toLowerCase().contains(query.toLowerCase()) ||
           shipment.vaccine.toLowerCase().contains(query.toLowerCase()) ||
-          shipment.status.toLowerCase().contains(query.toLowerCase());
+          Shipment.normalizeStatus(shipment.status)
+              .contains(Shipment.normalizeStatus(query));
     }).toList();
   }
 
   // Filter by status (filters within role-filtered results)
   List<Shipment> getShipmentsByStatus(String status) {
-    return _shipments.where((s) => s.status == status).toList();
+    return _shipments.where((s) => s.hasStatus(status)).toList();
   }
 
   // Clear all data (for logout)
@@ -128,6 +145,7 @@ class ShipmentProvider with ChangeNotifier {
     _shipments = [];
     _currentUser = null;
     _error = null;
+    _isLoading = false;
     notifyListeners();
   }
 }

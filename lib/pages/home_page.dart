@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:carousel_slider/carousel_slider.dart';
+import '../models/shipment_model.dart';
 import '../providers/shipment_provider.dart';
-import '../services/auth_service.dart';
 import 'login_page.dart';
 import 'shipments_page.dart';
 import 'shipment_detail_page.dart';
@@ -55,11 +55,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _handleLogout() async {
-    await AuthService.logout();
+    await Provider.of<ShipmentProvider>(context, listen: false).logout();
     if (mounted) {
-      Navigator.pushReplacement(
+      Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (context) => const LoginPage()),
+        (route) => false,
       );
     }
   }
@@ -367,6 +368,29 @@ class _HomePageState extends State<HomePage> {
           return const Center(child: CircularProgressIndicator());
         }
 
+        if (provider.error != null) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32.0),
+              child: Column(
+                children: [
+                  Icon(Icons.error_outline, size: 64, color: Colors.grey[400]),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Failed to load shipments',
+                    style: TextStyle(color: Colors.grey[600]),
+                  ),
+                  const SizedBox(height: 8),
+                  ElevatedButton(
+                    onPressed: _loadData,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
         final recentShipments = provider.shipments.take(3).toList();
 
         return Column(
@@ -641,7 +665,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Color _getStatusColor(String status) {
-    switch (status.toLowerCase()) {
+    switch (Shipment.normalizeStatus(status)) {
       case 'in transit':
         return Colors.blue;
       case 'delivered':
@@ -656,7 +680,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   IconData _getStatusIcon(String status) {
-    switch (status.toLowerCase()) {
+    switch (Shipment.normalizeStatus(status)) {
       case 'in transit':
         return Icons.local_shipping;
       case 'delivered':
