@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'package:http/http.dart' as http;
 import '../models/shipment_model.dart';
 
@@ -25,9 +26,6 @@ class ApiService {
     required String password,
   }) async {
     try {
-      print('🔵 Attempting login to: $baseUrl/api/auth/login');
-      print('🔵 Email: $email');
-
       final response = await http
           .post(
             Uri.parse('$baseUrl/api/auth/login'),
@@ -39,9 +37,6 @@ class ApiService {
           )
           .timeout(const Duration(seconds: 30));
 
-      print('📡 Response status: ${response.statusCode}');
-      print('📡 Response body: ${response.body}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return {'success': true, 'data': data};
@@ -50,7 +45,7 @@ class ApiService {
         return {'success': false, 'message': data['error'] ?? 'Login failed'};
       }
     } catch (e) {
-      print('❌ Login error: $e');
+      developer.log('Login failed', name: 'ApiService', error: e);
       return {'success': false, 'message': 'Connection error: $e'};
     }
   }
@@ -61,8 +56,6 @@ class ApiService {
     required String password,
   }) async {
     try {
-      print('🔵 Attempting signup to: $baseUrl/api/auth/signup');
-
       final response = await http
           .post(
             Uri.parse('$baseUrl/api/auth/signup'),
@@ -75,9 +68,6 @@ class ApiService {
           )
           .timeout(const Duration(seconds: 30));
 
-      print('📡 Signup status: ${response.statusCode}');
-      print('📡 Signup body: ${response.body}');
-
       if (response.statusCode == 201 || response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return {'success': true, 'data': data};
@@ -86,7 +76,7 @@ class ApiService {
         return {'success': false, 'message': data['error'] ?? 'Signup failed'};
       }
     } catch (e) {
-      print('❌ Signup error: $e');
+      developer.log('Signup failed', name: 'ApiService', error: e);
       return {'success': false, 'message': 'Connection error: $e'};
     }
   }
@@ -95,16 +85,12 @@ class ApiService {
 
   static Future<List<Shipment>> getShipments() async {
     try {
-      print('🔵 Fetching shipments from: $baseUrl/api/shipments');
-
       final response = await http
           .get(
             Uri.parse('$baseUrl/api/shipments'),
             headers: _getHeaders(),
           )
           .timeout(const Duration(seconds: 30));
-
-      print('📡 Shipments status: ${response.statusCode}');
 
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
@@ -113,7 +99,7 @@ class ApiService {
         throw Exception('Failed to load shipments: ${response.statusCode}');
       }
     } catch (e) {
-      print('❌ Get shipments error: $e');
+      developer.log('Get shipments failed', name: 'ApiService', error: e);
       throw Exception('Connection error: $e');
     }
   }
@@ -133,7 +119,7 @@ class ApiService {
         throw Exception('Failed to load shipment');
       }
     } catch (e) {
-      print('❌ Get shipment by ID error: $e');
+      developer.log('Get shipment $id failed', name: 'ApiService', error: e);
       throw Exception('Connection error: $e');
     }
   }

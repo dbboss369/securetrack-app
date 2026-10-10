@@ -65,16 +65,12 @@ class ShipmentProvider with ChangeNotifier {
     final userRole = _currentUser!.role.toLowerCase();
     final userOrg = _currentUser!.organization?.toLowerCase() ?? '';
 
-    print('🔍 Filtering shipments for role: $userRole, org: $userOrg');
-
     switch (userRole) {
       case 'hospital':
         // Hospitals see shipments going TO them
         _shipments = _allShipments.where((shipment) {
           return shipment.destination.toLowerCase() == userOrg;
         }).toList();
-        print(
-            '🏥 Hospital filter: ${_shipments.length} shipments for $userOrg');
         break;
 
       case 'manufacturer':
@@ -82,20 +78,16 @@ class ShipmentProvider with ChangeNotifier {
         _shipments = _allShipments.where((shipment) {
           return shipment.manufacturer.toLowerCase() == userOrg;
         }).toList();
-        print(
-            '🏭 Manufacturer filter: ${_shipments.length} shipments from $userOrg');
         break;
 
       case 'admin':
         // Admins see all shipments
         _shipments = _allShipments;
-        print('👑 Admin: viewing all ${_shipments.length} shipments');
         break;
 
       default:
         // Default: show all
         _shipments = _allShipments;
-        print('⚠️ Unknown role: showing all ${_shipments.length} shipments');
         break;
     }
   }

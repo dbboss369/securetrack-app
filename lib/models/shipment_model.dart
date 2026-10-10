@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 class Shipment {
   final String id;
   final String shipmentId;
@@ -50,7 +52,8 @@ class Shipment {
                   try {
                     return Telemetry.fromJson(e);
                   } catch (e) {
-                    print('⚠️ Telemetry parse error: $e');
+                    developer.log('Skipping bad telemetry entry',
+                        name: 'Shipment', error: e);
                     return null;
                   }
                 })
@@ -59,8 +62,8 @@ class Shipment {
             [],
       );
     } catch (e) {
-      print('❌ Shipment parse error: $e');
-      print('📦 JSON: $json');
+      developer.log('Failed to parse shipment: $json',
+          name: 'Shipment', error: e);
       rethrow;
     }
   }
