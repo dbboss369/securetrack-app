@@ -13,6 +13,9 @@ class User {
     this.organization,
   });
 
+  // Name to show on screen; never empty
+  String get displayName => name.trim().isEmpty ? 'User' : name.trim();
+
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
       id: json['_id'] ?? json['id'] ?? '',

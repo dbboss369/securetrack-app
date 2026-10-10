@@ -63,6 +63,23 @@ class ShipmentProvider with ChangeNotifier {
     }
   }
 
+  // Reload a single shipment (pull-to-refresh on its detail page). Other
+  // errors are rethrown for the caller to show.
+  Future<void> refreshShipment(String id) async {
+    try {
+      final updated = await ApiService.getShipmentById(id);
+      _allShipments = [
+        for (final shipment in _allShipments)
+          shipment.id == id ? updated : shipment,
+      ];
+      _applyRoleBasedFilter();
+      notifyListeners();
+    } on UnauthorizedException {
+      await logout();
+      onSessionExpired?.call();
+    }
+  }
+
   // Log out: clear the saved session, the API token and in-memory data
   Future<void> logout() async {
     await AuthService.logout();

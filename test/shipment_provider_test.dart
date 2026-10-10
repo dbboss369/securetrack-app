@@ -167,4 +167,40 @@ void main() {
       expect(requests.single.headers.containsKey('Authorization'), isFalse);
     });
   });
+
+  group('ShipmentProvider.refreshShipment', () {
+    setUp(() {
+      mockStorage(user: adminUser, token: 'jwt-123');
+      ApiService.setToken('jwt-123');
+    });
+
+    test('replaces one shipment with the latest data', () async {
+      mockApi(200, [shipmentJson('1', temperature: 5), shipmentJson('2')]);
+      final provider = ShipmentProvider()..setUser(adminUser);
+      await provider.fetchShipments();
+
+      final requests = mockApi(200, shipmentJson('1', temperature: 9));
+      await provider.refreshShipment('1');
+
+      expect(requests.single.url.path, '/api/shipments/1');
+      expect(provider.getShipmentById('1')!.temperature, 9.0);
+      expect(provider.shipments, hasLength(2));
+    });
+
+    test('an expired token logs out', () async {
+      mockApi(200, [shipmentJson('1')]);
+      var expiredCalls = 0;
+      final provider =
+          ShipmentProvider(onSessionExpired: () => expiredCalls++)
+            ..setUser(adminUser);
+      await provider.fetchShipments();
+
+      mockApi(401, {'error': 'Token expired'});
+      await provider.refreshShipment('1');
+
+      expect(expiredCalls, 1);
+      expect(provider.currentUser, isNull);
+      expect(await AuthService.getToken(), isNull);
+    });
+  });
 }

@@ -10,7 +10,11 @@ class UnauthorizedException implements Exception {
 }
 
 class ApiService {
-  static const String baseUrl = 'https://securetrack-backend-5xlv.onrender.com';
+  // Point at another backend with --dart-define=API_BASE_URL=https://...
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://securetrack-backend-5xlv.onrender.com',
+  );
 
   // Swapped for a mock client in tests
   static http.Client client = http.Client();
@@ -107,7 +111,17 @@ class ApiService {
 
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
-        return data.map((json) => Shipment.fromJson(json)).toList();
+        // Skip records that can't be read instead of failing the whole list
+        final shipments = <Shipment>[];
+        for (final json in data) {
+          try {
+            shipments.add(Shipment.fromJson(json));
+          } catch (e) {
+            developer.log('Skipping bad shipment record: $json',
+                name: 'ApiService', error: e);
+          }
+        }
+        return shipments;
       } else if (response.statusCode == 401) {
         throw UnauthorizedException();
       } else {

@@ -9,7 +9,7 @@ import 'signup_page.dart';
 import 'home_page.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({Key? key}) : super(key: key);
+  const LoginPage({super.key});
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -39,6 +39,8 @@ class _LoginPageState extends State<LoginPage> {
       password: _passwordController.text,
     );
 
+    // The user may have left the page while the request was running
+    if (!mounted) return;
     setState(() => _isLoading = false);
 
     if (result['success']) {
@@ -52,7 +54,7 @@ class _LoginPageState extends State<LoginPage> {
         Provider.of<ShipmentProvider>(context, listen: false).setUser(user);
 
         Fluttertoast.showToast(
-          msg: "Welcome back, ${user.name}!",
+          msg: "Welcome back, ${user.displayName}!",
           backgroundColor: Colors.green,
         );
 
@@ -94,7 +96,7 @@ class _LoginPageState extends State<LoginPage> {
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF2196F3).withOpacity(0.3),
+                          color: const Color(0xFF2196F3).withValues(alpha: 0.3),
                           blurRadius: 12,
                           offset: const Offset(0, 6),
                         ),

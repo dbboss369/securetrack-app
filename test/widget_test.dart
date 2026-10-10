@@ -1,20 +1,35 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
 import 'package:securetrack_app/main.dart';
 import 'package:securetrack_app/pages/home_page.dart';
 import 'package:securetrack_app/pages/login_page.dart';
+import 'package:securetrack_app/pages/signup_page.dart';
 import 'package:securetrack_app/providers/shipment_provider.dart';
+import 'package:securetrack_app/services/api_service.dart';
 import 'package:securetrack_app/services/auth_service.dart';
 
 import 'test_helpers.dart';
 
-Widget _wrapLoginPage() {
+Widget _wrapPage(Widget page) {
   return ChangeNotifierProvider(
     create: (_) => ShipmentProvider(),
-    child: const MaterialApp(home: LoginPage()),
+    child: MaterialApp(home: page),
   );
+}
+
+Widget _wrapLoginPage() => _wrapPage(const LoginPage());
+
+// API requests hang until the returned completer is completed
+Completer<http.Response> _pendingApi() {
+  final response = Completer<http.Response>();
+  ApiService.client = MockClient((_) => response.future);
+  return response;
 }
 
 Future<void> _tapLogin(WidgetTester tester) async {
@@ -74,6 +89,47 @@ void main() {
 
     expect(find.text('Please enter a valid email'), findsOneWidget);
     expect(find.text('Password must be at least 6 characters'), findsOneWidget);
+  });
+
+  group('leaving the page while a request is running', () {
+    setUp(mockToast);
+
+    testWidgets('login does not throw', (WidgetTester tester) async {
+      final response = _pendingApi();
+      await tester.pumpWidget(_wrapLoginPage());
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Email'), 'user@example.com');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Password'), 'secret123');
+      await _tapLogin(tester);
+
+      await tester.pumpWidget(const SizedBox()); // page closed
+      response.complete(http.Response('{"error": "Invalid credentials"}', 401));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('signup does not throw', (WidgetTester tester) async {
+      final response = _pendingApi();
+      await tester.pumpWidget(_wrapPage(const SignupPage()));
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Full Name'), 'Test User');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Email'), 'user@example.com');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Password'), 'secret123');
+      final signupButton = find.widgetWithText(ElevatedButton, 'Sign Up');
+      await tester.ensureVisible(signupButton);
+      await tester.tap(signupButton);
+      await tester.pump();
+
+      await tester.pumpWidget(const SizedBox()); // page closed
+      response.complete(http.Response('{"error": "Email taken"}', 400));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('logged in', () {

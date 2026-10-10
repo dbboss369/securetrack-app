@@ -1,13 +1,29 @@
 import 'dart:developer' as developer;
 
+// Lenient JSON readers: the backend may send numbers as strings, and a bad
+// value should become null instead of failing the whole record
+double? _parseDouble(dynamic value) {
+  final number = value is num
+      ? value.toDouble()
+      : value is String
+          ? double.tryParse(value.trim())
+          : null;
+  return number != null && number.isFinite ? number : null;
+}
+
+int _parseInt(dynamic value) => _parseDouble(value)?.toInt() ?? 0;
+
+DateTime? _parseDate(dynamic value) =>
+    value == null ? null : DateTime.tryParse(value.toString());
+
 class Shipment {
   final String id;
   final String shipmentId;
   final String vaccine;
   final int quantity;
   final String manufacturer;
-  final DateTime manufacturingDate;
-  final DateTime expiryDate;
+  final DateTime? manufacturingDate;
+  final DateTime? expiryDate;
   final String origin;
   final String destination;
   final double? temperature;
@@ -20,8 +36,8 @@ class Shipment {
     required this.vaccine,
     required this.quantity,
     required this.manufacturer,
-    required this.manufacturingDate,
-    required this.expiryDate,
+    this.manufacturingDate,
+    this.expiryDate,
     required this.origin,
     required this.destination,
     this.temperature,
@@ -36,43 +52,37 @@ class Shipment {
   bool hasStatus(String other) =>
       normalizeStatus(status) == normalizeStatus(other);
 
+  // Missing or malformed fields become empty/null rather than throwing
   factory Shipment.fromJson(Map<String, dynamic> json) {
-    try {
-      return Shipment(
-        id: json['_id']?.toString() ?? '',
-        shipmentId: json['shipmentId']?.toString() ?? '',
-        vaccine: json['vaccine']?.toString() ?? '',
-        quantity: json['quantity'] ?? 0,
-        manufacturer: json['manufacturer']?.toString() ?? '',
-        manufacturingDate: json['manufacturingDate'] != null
-            ? DateTime.parse(json['manufacturingDate'])
-            : DateTime.now(),
-        expiryDate: json['expiryDate'] != null
-            ? DateTime.parse(json['expiryDate'])
-            : DateTime.now(),
-        origin: json['origin']?.toString() ?? '',
-        destination: json['destination']?.toString() ?? '',
-        temperature: json['temperature']?.toDouble(),
-        status: json['status']?.toString() ?? 'pending',
-        telemetry: (json['telemetry'] as List<dynamic>?)
-                ?.map((e) {
-                  try {
-                    return Telemetry.fromJson(e);
-                  } catch (e) {
-                    developer.log('Skipping bad telemetry entry',
-                        name: 'Shipment', error: e);
-                    return null;
-                  }
-                })
-                .whereType<Telemetry>()
-                .toList() ??
-            [],
-      );
-    } catch (e) {
-      developer.log('Failed to parse shipment: $json',
-          name: 'Shipment', error: e);
-      rethrow;
+    return Shipment(
+      id: json['_id']?.toString() ?? '',
+      shipmentId: json['shipmentId']?.toString() ?? '',
+      vaccine: json['vaccine']?.toString() ?? '',
+      quantity: _parseInt(json['quantity']),
+      manufacturer: json['manufacturer']?.toString() ?? '',
+      manufacturingDate: _parseDate(json['manufacturingDate']),
+      expiryDate: _parseDate(json['expiryDate']),
+      origin: json['origin']?.toString() ?? '',
+      destination: json['destination']?.toString() ?? '',
+      temperature: _parseDouble(json['temperature']),
+      status: json['status']?.toString() ?? 'pending',
+      telemetry: _parseTelemetry(json['telemetry']),
+    );
+  }
+
+  static List<Telemetry> _parseTelemetry(dynamic value) {
+    if (value is! List) return [];
+
+    final entries = <Telemetry>[];
+    for (final entry in value) {
+      try {
+        entries.add(Telemetry.fromJson(entry));
+      } catch (e) {
+        developer.log('Skipping bad telemetry entry',
+            name: 'Shipment', error: e);
+      }
     }
+    return entries;
   }
 }
 
@@ -91,15 +101,22 @@ class Telemetry {
     this.longitude,
   });
 
+  // Throws if the reading or its time is missing, so the entry is skipped
+  // instead of shown with made-up values
   factory Telemetry.fromJson(Map<String, dynamic> json) {
+    final temperature = _parseDouble(json['temperature']);
+    final timestamp = _parseDate(json['timestamp']);
+    if (temperature == null || timestamp == null) {
+      throw FormatException(
+          'Telemetry entry needs a temperature and timestamp: $json');
+    }
+
     return Telemetry(
-      temperature: (json['temperature'] ?? 0).toDouble(),
-      timestamp: json['timestamp'] != null
-          ? DateTime.parse(json['timestamp'])
-          : DateTime.now(),
+      temperature: temperature,
+      timestamp: timestamp,
       location: json['location']?.toString(),
-      latitude: json['latitude']?.toDouble(),
-      longitude: json['longitude']?.toDouble(),
+      latitude: _parseDouble(json['latitude']),
+      longitude: _parseDouble(json['longitude']),
     );
   }
 }

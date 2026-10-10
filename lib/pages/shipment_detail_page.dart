@@ -3,29 +3,33 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/shipment_provider.dart';
 import '../models/shipment_model.dart';
+import '../widgets/status_style.dart';
 
 class ShipmentDetailPage extends StatelessWidget {
   final String shipmentId;
 
-  const ShipmentDetailPage({Key? key, required this.shipmentId})
-      : super(key: key);
+  const ShipmentDetailPage({super.key, required this.shipmentId});
 
   // Vaccine cold-chain range in °C
   static const _minSafeTemp = 2;
   static const _maxSafeTemp = 8;
 
-  Color _getStatusColor(String status) {
-    switch (Shipment.normalizeStatus(status)) {
-      case 'in transit':
-        return Colors.blue;
-      case 'delivered':
-        return Colors.green;
-      case 'delayed':
-        return Colors.red;
-      case 'temperature alert':
-        return Colors.orange;
-      default:
-        return Colors.grey;
+  // Newest readings shown in the temperature history
+  static const _maxHistoryRows = 10;
+
+  static bool _isSafe(double temperature) =>
+      temperature >= _minSafeTemp && temperature <= _maxSafeTemp;
+
+  Future<void> _refresh(BuildContext context) async {
+    try {
+      await Provider.of<ShipmentProvider>(context, listen: false)
+          .refreshShipment(shipmentId);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Couldn't refresh shipment")),
+        );
+      }
     }
   }
 
@@ -47,7 +51,7 @@ class ShipmentDetailPage extends StatelessWidget {
       );
     }
 
-    final statusColor = _getStatusColor(shipment.status);
+    final statusColor = colorForStatus(shipment.status);
 
     return Scaffold(
       backgroundColor: Colors.grey[50],
@@ -60,13 +64,17 @@ class ShipmentDetailPage extends StatelessWidget {
         foregroundColor: Colors.white,
         elevation: 0,
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            _buildHeader(shipment, statusColor),
-            const SizedBox(height: 16),
-            _buildDetailsContent(shipment),
-          ],
+      body: RefreshIndicator(
+        onRefresh: () => _refresh(context),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            children: [
+              _buildHeader(shipment, statusColor),
+              const SizedBox(height: 16),
+              _buildDetailsContent(shipment),
+            ],
+          ),
         ),
       ),
     );
@@ -78,7 +86,7 @@ class ShipmentDetailPage extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [statusColor, statusColor.withOpacity(0.7)],
+          colors: [statusColor, statusColor.withValues(alpha: 0.7)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -88,7 +96,7 @@ class ShipmentDetailPage extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: statusColor.withOpacity(0.3),
+            color: statusColor.withValues(alpha: 0.3),
             blurRadius: 15,
             offset: const Offset(0, 5),
           ),
@@ -134,6 +142,8 @@ class ShipmentDetailPage extends StatelessWidget {
         children: [
           _buildTemperatureCard(shipment),
           const SizedBox(height: 16),
+          _buildTemperatureHistoryCard(shipment),
+          const SizedBox(height: 16),
           _buildRouteCard(shipment),
           const SizedBox(height: 16),
           _buildShipmentDetailsCard(shipment),
@@ -149,7 +159,7 @@ class ShipmentDetailPage extends StatelessWidget {
     if (temperature == null) {
       tempColor = Colors.grey[600]!;
       rangeStatus = 'No reading yet';
-    } else if (temperature >= _minSafeTemp && temperature <= _maxSafeTemp) {
+    } else if (_isSafe(temperature)) {
       tempColor = Colors.green[600]!;
       rangeStatus = 'Within safe range';
     } else {
@@ -164,7 +174,7 @@ class ShipmentDetailPage extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
+            color: Colors.grey.withValues(alpha: 0.1),
             spreadRadius: 1,
             blurRadius: 6,
           ),
@@ -218,6 +228,105 @@ class ShipmentDetailPage extends StatelessWidget {
     );
   }
 
+  Widget _buildTemperatureHistoryCard(Shipment shipment) {
+    final readings = [...shipment.telemetry]
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    final outOfRange = readings.where((r) => !_isSafe(r.temperature)).length;
+    final shown = readings.take(_maxHistoryRows).toList();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withValues(alpha: 0.1),
+            spreadRadius: 1,
+            blurRadius: 6,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Temperature History',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            readings.isEmpty
+                ? 'No readings yet'
+                : '$outOfRange of ${readings.length} readings outside '
+                    '$_minSafeTemp-$_maxSafeTemp°C',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: outOfRange > 0 ? Colors.red[600] : Colors.grey[600],
+            ),
+          ),
+          if (shown.isNotEmpty) const SizedBox(height: 12),
+          ...shown.map(_buildReadingRow),
+          if (readings.length > shown.length)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                '+${readings.length - shown.length} older readings',
+                style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReadingRow(Telemetry reading) {
+    final color = _isSafe(reading.temperature)
+        ? Colors.green[600]!
+        : Colors.red[600]!;
+    final location = reading.location;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(Icons.circle, size: 10, color: color),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  DateFormat('MMM dd, HH:mm').format(reading.timestamp.toLocal()),
+                  style: const TextStyle(fontSize: 14),
+                ),
+                if (location != null && location.isNotEmpty)
+                  Text(
+                    location,
+                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            '${reading.temperature.toStringAsFixed(1)}°C',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildRouteCard(Shipment shipment) {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -226,7 +335,7 @@ class ShipmentDetailPage extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
+            color: Colors.grey.withValues(alpha: 0.1),
             spreadRadius: 1,
             blurRadius: 6,
           ),
@@ -315,7 +424,7 @@ class ShipmentDetailPage extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
+            color: Colors.grey.withValues(alpha: 0.1),
             spreadRadius: 1,
             blurRadius: 6,
           ),
@@ -335,17 +444,20 @@ class ShipmentDetailPage extends StatelessWidget {
           _buildDetailRow('Manufacturer', shipment.manufacturer),
           _buildDetailRow(
             'Manufacturing Date',
-            DateFormat('MMM dd, yyyy').format(shipment.manufacturingDate),
+            _formatDate(shipment.manufacturingDate),
           ),
           _buildDetailRow(
             'Expiry Date',
-            DateFormat('MMM dd, yyyy').format(shipment.expiryDate),
+            _formatDate(shipment.expiryDate),
           ),
           _buildDetailRow('Quantity', '${shipment.quantity} units'),
         ],
       ),
     );
   }
+
+  String _formatDate(DateTime? date) =>
+      date == null ? 'Unknown' : DateFormat('MMM dd, yyyy').format(date);
 
   Widget _buildDetailRow(String label, String value) {
     return Padding(

@@ -1,11 +1,11 @@
 {
-    "name": "securetrack_app",
-    "short_name": "securetrack_app",
+    "name": "SecureTrack",
+    "short_name": "SecureTrack",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#2196F3",
+    "theme_color": "#2196F3",
+    "description": "Blockchain-enabled IoT vaccine shipment tracking",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

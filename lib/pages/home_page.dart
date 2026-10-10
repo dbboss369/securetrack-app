@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:carousel_slider/carousel_slider.dart';
-import '../models/shipment_model.dart';
 import '../providers/shipment_provider.dart';
+import '../widgets/shipment_card.dart';
 import 'login_page.dart';
 import 'shipments_page.dart';
-import 'shipment_detail_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({Key? key}) : super(key: key);
+  const HomePage({super.key});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -106,7 +105,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildHeader() {
     return Consumer<ShipmentProvider>(
       builder: (context, provider, child) {
-        final userName = provider.currentUser?.name ?? 'User';
+        final userName = provider.currentUser?.displayName ?? 'User';
         final userRole = provider.currentUser?.role ?? '';
         return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -150,7 +149,7 @@ class _HomePageState extends State<HomePage> {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.grey.withOpacity(0.2),
+                      color: Colors.grey.withValues(alpha: 0.2),
                       spreadRadius: 1,
                       blurRadius: 4,
                     ),
@@ -218,7 +217,7 @@ class _HomePageState extends State<HomePage> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: banner.color.withOpacity(0.3),
+            color: banner.color.withValues(alpha: 0.3),
             spreadRadius: 1,
             blurRadius: 8,
             offset: const Offset(0, 4),
@@ -253,7 +252,7 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
           ),
-          Icon(banner.icon, size: 70, color: Colors.white.withOpacity(0.25)),
+          Icon(banner.icon, size: 70, color: Colors.white.withValues(alpha: 0.25)),
         ],
       ),
     );
@@ -328,7 +327,7 @@ class _HomePageState extends State<HomePage> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
+            color: Colors.grey.withValues(alpha: 0.1),
             spreadRadius: 1,
             blurRadius: 6,
           ),
@@ -445,113 +444,9 @@ class _HomePageState extends State<HomePage> {
                 ),
               )
             else
-              ...recentShipments.map((shipment) {
-                final statusColor = _getStatusColor(shipment.status);
-                final statusIcon = _getStatusIcon(shipment.status);
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: InkWell(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              ShipmentDetailPage(shipmentId: shipment.id),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.grey.withOpacity(0.1),
-                            spreadRadius: 1,
-                            blurRadius: 6,
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: statusColor.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child:
-                                Icon(statusIcon, color: statusColor, size: 28),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  shipment.shipmentId,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  shipment.vaccine,
-                                  style: TextStyle(
-                                      fontSize: 13, color: Colors.grey[600]),
-                                ),
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: statusColor.withOpacity(0.15),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        shipment.status,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: statusColor,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    if (shipment.temperature != null) ...[
-                                      Icon(Icons.thermostat,
-                                          size: 14, color: Colors.grey[500]),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '${shipment.temperature}°C',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: Colors.grey[700],
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(Icons.arrow_forward_ios,
-                              size: 16, color: Colors.grey[400]),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
+              ...recentShipments.map(
+                (shipment) => ShipmentCard(shipment: shipment, compact: true),
+              ),
           ],
         );
       },
@@ -565,6 +460,7 @@ class _HomePageState extends State<HomePage> {
         child: Consumer<ShipmentProvider>(
           builder: (context, provider, child) {
             final user = provider.currentUser;
+            final displayName = user?.displayName ?? 'User';
             return SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -574,7 +470,7 @@ class _HomePageState extends State<HomePage> {
                     radius: 50,
                     backgroundColor: const Color(0xFF2196F3),
                     child: Text(
-                      user?.name.substring(0, 1).toUpperCase() ?? 'U',
+                      displayName.characters.first.toUpperCase(),
                       style: const TextStyle(
                         fontSize: 40,
                         color: Colors.white,
@@ -584,7 +480,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    user?.name ?? 'User',
+                    displayName,
                     style: const TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
@@ -632,7 +528,7 @@ class _HomePageState extends State<HomePage> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
+            color: Colors.grey.withValues(alpha: 0.1),
             spreadRadius: 1,
             blurRadius: 6,
           ),
@@ -664,43 +560,13 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Color _getStatusColor(String status) {
-    switch (Shipment.normalizeStatus(status)) {
-      case 'in transit':
-        return Colors.blue;
-      case 'delivered':
-        return Colors.green;
-      case 'delayed':
-        return Colors.red;
-      case 'temperature alert':
-        return Colors.orange;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  IconData _getStatusIcon(String status) {
-    switch (Shipment.normalizeStatus(status)) {
-      case 'in transit':
-        return Icons.local_shipping;
-      case 'delivered':
-        return Icons.check_circle;
-      case 'delayed':
-        return Icons.access_time;
-      case 'temperature alert':
-        return Icons.warning_amber;
-      default:
-        return Icons.info_outline;
-    }
-  }
-
   Widget _buildBottomNavigationBar() {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.2),
+            color: Colors.grey.withValues(alpha: 0.2),
             spreadRadius: 1,
             blurRadius: 8,
           ),

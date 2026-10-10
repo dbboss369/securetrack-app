@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "securetrack_app" "\0"
+            VALUE "CompanyName", "SecureTrack" "\0"
+            VALUE "FileDescription", "SecureTrack" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "securetrack_app" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 SecureTrack. All rights reserved." "\0"
             VALUE "OriginalFilename", "securetrack_app.exe" "\0"
-            VALUE "ProductName", "securetrack_app" "\0"
+            VALUE "ProductName", "SecureTrack" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

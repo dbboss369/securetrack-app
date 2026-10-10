@@ -1,4 +1,4 @@
-package com.example.securetrack_app
+package com.securetrack.app
 
 import io.flutter.embedding.android.FlutterActivity
 
